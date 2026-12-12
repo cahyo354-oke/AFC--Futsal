@@ -10,11 +10,13 @@ import {
   Users,
   Wand2,
 } from 'lucide-react';
-import type { Match, Team } from '../types/futsal';
+import type { CategoryId, Match, Team } from '../types/futsal';
 import { formatIndonesianDate, sortMatchesChronologically } from '../utils/tournament';
 import { TeamCrest } from './TeamCrest';
 
 interface ScheduleViewProps {
+  category: CategoryId;
+  canEdit: boolean;
   tournamentName: string;
   teams: Team[];
   matches: Match[];
@@ -30,6 +32,8 @@ interface ScheduleViewProps {
 type MatchFilter = 'all' | 'scheduled' | 'finished';
 
 export function ScheduleView({
+  category,
+  canEdit,
   tournamentName,
   teams,
   matches,
@@ -75,10 +79,14 @@ export function ScheduleView({
 
         <div className="absolute inset-0 bg-gradient-to-r from-slate-950/90 via-slate-950/70 to-slate-950/35 flex flex-col justify-end p-6 sm:p-8">
           <h1 className="font-display text-2xl sm:text-4xl font-bold text-white max-w-2xl leading-tight">
-            {tournamentName === 'AL-IRSYAD FUN COMPETITION - FUTSAL' ? (
+            {tournamentName === 'AL-IRSYAD FUN COMPETITION - FUTSAL SENIOR' ||
+            tournamentName === 'AL-IRSYAD FUN COMPETITION - FUTSAL JUNIOR' ||
+            tournamentName === 'AL-IRSYAD FUN COMPETITION - FUTSAL' ? (
               <>
                 <span className="block">AL-IRSYAD FUN COMPETITION</span>
-                <span className="block text-emerald-300">FUTSAL</span>
+                <span className="block text-emerald-300">
+                  {category === 'senior' ? 'FUTSAL SENIOR' : 'FUTSAL JUNIOR'}
+                </span>
               </>
             ) : (
               tournamentName
@@ -162,89 +170,91 @@ export function ScheduleView({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <button
-            type="button"
-            onClick={onOpenAddModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Tambah Jadwal</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onOpenTeamsModal}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            <Users className="w-3.5 h-3.5" aria-hidden="true" />
-            <span>Atur 4 Tim</span>
-          </button>
-
-          {confirmAction === 'generate' ? (
-            <div className="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
-              <span className="text-xs font-medium text-amber-900">Ganti dengan 6 jadwal baru?</span>
-              <button
-                type="button"
-                onClick={() => {
-                  onGenerateRoundRobin();
-                  setConfirmAction(null);
-                }}
-                className="px-2 py-1 text-xs font-semibold text-white bg-amber-600 rounded hover:bg-amber-700 cursor-pointer"
-              >
-                Ya
-              </button>
-              <button
-                type="button"
-                onClick={() => setConfirmAction(null)}
-                className="px-2 py-1 text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
-              >
-                Batal
-              </button>
-            </div>
-          ) : (
+        {canEdit && (
+          <div className="flex flex-wrap items-center gap-2.5">
             <button
               type="button"
-              onClick={() => setConfirmAction('generate')}
+              onClick={onOpenAddModal}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Tambah Jadwal</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={onOpenTeamsModal}
               className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
-              <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Buat 6 Jadwal Otomatis</span>
+              <Users className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Atur 4 Tim</span>
             </button>
-          )}
 
-          {confirmAction === 'reset' ? (
-            <div className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1.5">
-              <span className="text-xs font-medium text-slate-800">Kembalikan data contoh?</span>
+            {confirmAction === 'generate' ? (
+              <div className="inline-flex items-center gap-1.5 bg-amber-50 border border-amber-200 rounded-lg px-2.5 py-1.5">
+                <span className="text-xs font-medium text-amber-900">Ganti dengan 6 jadwal baru?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onGenerateRoundRobin();
+                    setConfirmAction(null);
+                  }}
+                  className="px-2 py-1 text-xs font-semibold text-white bg-amber-600 rounded hover:bg-amber-700 cursor-pointer"
+                >
+                  Ya
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction(null)}
+                  className="px-2 py-1 text-xs font-medium text-slate-700 hover:text-slate-900 cursor-pointer"
+                >
+                  Batal
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
-                onClick={() => {
-                  onResetSampleData();
-                  setConfirmAction(null);
-                }}
-                className="px-2 py-1 text-xs font-semibold text-white bg-slate-800 rounded hover:bg-slate-900 cursor-pointer"
+                onClick={() => setConfirmAction('generate')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Ya
+                <Wand2 className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Buat 6 Jadwal Otomatis</span>
               </button>
+            )}
+
+            {confirmAction === 'reset' ? (
+              <div className="inline-flex items-center gap-1.5 bg-slate-100 border border-slate-300 rounded-lg px-2.5 py-1.5">
+                <span className="text-xs font-medium text-slate-800">Kembalikan data contoh?</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    onResetSampleData();
+                    setConfirmAction(null);
+                  }}
+                  className="px-2 py-1 text-xs font-semibold text-white bg-slate-800 rounded hover:bg-slate-900 cursor-pointer"
+                >
+                  Ya
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmAction(null)}
+                  className="px-2 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+                >
+                  Batal
+                </button>
+              </div>
+            ) : (
               <button
                 type="button"
-                onClick={() => setConfirmAction(null)}
-                className="px-2 py-1 text-xs font-medium text-slate-600 hover:text-slate-900 cursor-pointer"
+                onClick={() => setConfirmAction('reset')}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
-                Batal
+                <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>Reset Contoh</span>
               </button>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setConfirmAction('reset')}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-              <span>Reset Contoh</span>
-            </button>
-          )}
-        </div>
+            )}
+          </div>
+        )}
       </section>
 
       {/* Match List */}
@@ -256,27 +266,31 @@ export function ScheduleView({
               Belum ada jadwal pertandingan pada filter ini
             </h3>
             <p className="text-sm text-slate-500 max-w-md mx-auto">
-              Tambahkan pertandingan baru langsung lewat tombol Tambah Jadwal atau buat 6 jadwal semi kompetisi secara otomatis untuk 4 tim.
+              {canEdit
+                ? 'Tambahkan pertandingan baru langsung lewat tombol Tambah Jadwal atau buat 6 jadwal semi kompetisi secara otomatis untuk 4 tim.'
+                : 'Belum ada jadwal pertandingan yang tersedia untuk kategori ini.'}
             </p>
           </div>
-          <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
-            <button
-              type="button"
-              onClick={onOpenAddModal}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer"
-            >
-              <Plus className="w-4 h-4" aria-hidden="true" />
-              <span>Tambah Jadwal Baru</span>
-            </button>
-            <button
-              type="button"
-              onClick={onGenerateRoundRobin}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
-            >
-              <Wand2 className="w-4 h-4" aria-hidden="true" />
-              <span>Buat 6 Jadwal Otomatis</span>
-            </button>
-          </div>
+          {canEdit && (
+            <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
+              <button
+                type="button"
+                onClick={onOpenAddModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-semibold text-white bg-emerald-600 rounded-lg hover:bg-emerald-700 transition-colors cursor-pointer"
+              >
+                <Plus className="w-4 h-4" aria-hidden="true" />
+                <span>Tambah Jadwal Baru</span>
+              </button>
+              <button
+                type="button"
+                onClick={onGenerateRoundRobin}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors cursor-pointer"
+              >
+                <Wand2 className="w-4 h-4" aria-hidden="true" />
+                <span>Buat 6 Jadwal Otomatis</span>
+              </button>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-3">
@@ -352,61 +366,63 @@ export function ScheduleView({
                     </div>
                   </div>
 
-                  {/* Action Buttons */}
-                  <div className="flex items-center justify-end gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100 shrink-0">
-                    <button
-                      type="button"
-                      onClick={() => onOpenScoreModal(match)}
-                      className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                        isFinished
-                          ? 'text-slate-700 bg-slate-100 hover:bg-slate-200'
-                          : 'text-white bg-emerald-600 hover:bg-emerald-700'
-                      }`}
-                    >
-                      {isFinished ? 'Ubah Skor' : 'Input Skor'}
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onOpenEditModal(match)}
-                      className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                      aria-label="Edit jadwal"
-                    >
-                      <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
-                      <span>Edit</span>
-                    </button>
-
-                    {confirmDeleteId === match.id ? (
-                      <div className="inline-flex items-center gap-1 bg-red-50 border border-red-200 rounded-lg px-2 py-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            onDeleteMatch(match.id);
-                            setConfirmDeleteId(null);
-                          }}
-                          className="px-2 py-0.5 text-xs font-semibold text-white bg-red-600 rounded hover:bg-red-700 cursor-pointer"
-                        >
-                          Hapus
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setConfirmDeleteId(null)}
-                          className="px-1.5 py-0.5 text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
-                        >
-                          Batal
-                        </button>
-                      </div>
-                    ) : (
+                  {/* Action Buttons (Admin Only) */}
+                  {canEdit && (
+                    <div className="flex items-center justify-end gap-2 pt-3 lg:pt-0 border-t lg:border-t-0 border-slate-100 shrink-0">
                       <button
                         type="button"
-                        onClick={() => setConfirmDeleteId(match.id)}
-                        className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
-                        aria-label="Hapus pertandingan"
+                        onClick={() => onOpenScoreModal(match)}
+                        className={`px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          isFinished
+                            ? 'text-slate-700 bg-slate-100 hover:bg-slate-200'
+                            : 'text-white bg-emerald-600 hover:bg-emerald-700'
+                        }`}
                       >
-                        <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        {isFinished ? 'Ubah Skor' : 'Input Skor'}
                       </button>
-                    )}
-                  </div>
+
+                      <button
+                        type="button"
+                        onClick={() => onOpenEditModal(match)}
+                        className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                        aria-label="Edit jadwal"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" aria-hidden="true" />
+                        <span>Edit</span>
+                      </button>
+
+                      {confirmDeleteId === match.id ? (
+                        <div className="inline-flex items-center gap-1 bg-red-50 border border-red-200 rounded-lg px-2 py-1">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onDeleteMatch(match.id);
+                              setConfirmDeleteId(null);
+                            }}
+                            className="px-2 py-0.5 text-xs font-semibold text-white bg-red-600 rounded hover:bg-red-700 cursor-pointer"
+                          >
+                            Hapus
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteId(null)}
+                            className="px-1.5 py-0.5 text-xs text-slate-600 hover:text-slate-900 cursor-pointer"
+                          >
+                            Batal
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmDeleteId(match.id)}
+                          className="p-2 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition-colors cursor-pointer"
+                          aria-label="Hapus pertandingan"
+                        >
+                          <Trash2 className="w-4 h-4" aria-hidden="true" />
+                        </button>
+                      )}
+                    </div>
+                  )}
                 </div>
               </article>
             );

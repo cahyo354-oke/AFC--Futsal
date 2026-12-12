@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { ChampionsView } from './components/ChampionsView';
+import { LoginModal } from './components/LoginModal';
 import { ScheduleView } from './components/ScheduleView';
 import { ScoreModal } from './components/ScoreModal';
 import { StandingsView } from './components/StandingsView';
@@ -9,109 +10,126 @@ import { TeamsModal } from './components/TeamsModal';
 import { TopBar } from './components/TopBar';
 import {
   fetchTournamentRow,
-  subscribeToTournamentChanges,
+  subscribeToCategoryChanges,
   upsertTournamentRow,
 } from './lib/supabase';
-import type { Match, PageTab, Team, TournamentState } from './types/futsal';
+import type { AdminRole, CategoryId, Match, PageTab, Team, TournamentState } from './types/futsal';
 import {
-  INITIAL_TOURNAMENT_STATE,
+  INITIAL_STATE_BY_CATEGORY,
   calculateStandings,
   generateSemiKompetisiMatches,
   normalizeTournamentState,
 } from './utils/tournament';
 
+function canEditCategory(role: AdminRole | null, category: CategoryId): boolean {
+  if (!role) return false;
+  if (role === 'super') return true;
+  return role === category;
+}
+
 export default function App() {
-  const [state, setState] = useState<TournamentState>(INITIAL_TOURNAMENT_STATE);
-  const stateRef = useRef<TournamentState>(INITIAL_TOURNAMENT_STATE);
-  const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [activeCategory, setActiveCategory] = useState<CategoryId>('senior');
+  const [activeTab, setActiveTab] = useState<PageTab>('jadwal');
+  const [adminRole, setAdminRole] = useState<AdminRole | null>(null);
+  const adminRoleRef = useRef<AdminRole | null>(null);
+
+  const [states, setStates] = useState<Record<CategoryId, TournamentState>>(
+    INITIAL_STATE_BY_CATEGORY
+  );
+  const statesRef = useRef<Record<CategoryId, TournamentState>>(INITIAL_STATE_BY_CATEGORY);
+
+  const [loadingByCategory, setLoadingByCategory] = useState<Record<CategoryId, boolean>>({
+    senior: true,
+    junior: true,
+  });
   const [syncError, setSyncError] = useState<string | null>(null);
   const writeQueueRef = useRef<Promise<void>>(Promise.resolve());
 
-  const [activeTab, setActiveTab] = useState<PageTab>('jadwal');
+  const [isLoginModalOpen, setIsLoginModalOpen] = useState(false);
   const [isMatchModalOpen, setIsMatchModalOpen] = useState(false);
   const [modalMatch, setModalMatch] = useState<Match | null>(null);
   const [modalMode, setModalMode] = useState<'score' | 'edit' | 'add'>('score');
   const [isTeamsModalOpen, setIsTeamsModalOpen] = useState(false);
 
-  const applyRemotePayload = useCallback((rawPayload: unknown) => {
-    const normalized = normalizeTournamentState(rawPayload);
+  const currentState = states[activeCategory];
+  const canEdit = canEditCategory(adminRole, activeCategory);
+  const isLoading = loadingByCategory[activeCategory];
+
+  const applyRemotePayload = useCallback((category: CategoryId, rawPayload: unknown) => {
+    const normalized = normalizeTournamentState(rawPayload, category);
     if (!normalized) return;
 
-    const currentSerialized = JSON.stringify(stateRef.current);
+    const currentSerialized = JSON.stringify(statesRef.current[category]);
     const incomingSerialized = JSON.stringify(normalized);
     if (currentSerialized === incomingSerialized) return;
 
-    stateRef.current = normalized;
-    setState(normalized);
+    const nextAll = { ...statesRef.current, [category]: normalized };
+    statesRef.current = nextAll;
+    setStates(nextAll);
   }, []);
 
-  const syncFromSupabase = useCallback(
-    async (seedIfMissing: boolean) => {
-      const { payload, exists, error } = await fetchTournamentRow();
-      if (error) {
-        setSyncError(`Gagal terhubung ke Supabase: ${error}`);
-        setIsLoading(false);
-        return;
-      }
+  const syncCategoryFromSupabase = useCallback(async (category: CategoryId) => {
+    const { payload, exists, error } = await fetchTournamentRow(category);
+    if (error) {
+      setSyncError(`Gagal memuat data dari Supabase: ${error}`);
+      setLoadingByCategory((prev) => ({ ...prev, [category]: false }));
+      return;
+    }
 
-      if (!exists || payload === null) {
-        if (seedIfMissing) {
-          const { error: seedError } = await upsertTournamentRow(INITIAL_TOURNAMENT_STATE);
-          if (seedError) {
-            setSyncError(`Gagal menginisialisasi data awal di Supabase: ${seedError}`);
-            setIsLoading(false);
-            return;
-          }
-        }
-        stateRef.current = INITIAL_TOURNAMENT_STATE;
-        setState(INITIAL_TOURNAMENT_STATE);
-        setSyncError(null);
-        setIsLoading(false);
-        return;
+    if (exists && payload !== null) {
+      const normalized = normalizeTournamentState(payload, category);
+      if (normalized && JSON.stringify(statesRef.current[category]) !== JSON.stringify(normalized)) {
+        const nextAll = { ...statesRef.current, [category]: normalized };
+        statesRef.current = nextAll;
+        setStates(nextAll);
       }
+    }
 
-      const normalized = normalizeTournamentState(payload);
-      if (normalized) {
-        if (JSON.stringify(stateRef.current) !== JSON.stringify(normalized)) {
-          stateRef.current = normalized;
-          setState(normalized);
-        }
-        setSyncError(null);
-      } else if (seedIfMissing) {
-        const { error: repairError } = await upsertTournamentRow(INITIAL_TOURNAMENT_STATE);
-        if (repairError) {
-          setSyncError(`Data Supabase tidak sesuai format: ${repairError}`);
-        } else {
-          stateRef.current = INITIAL_TOURNAMENT_STATE;
-          setState(INITIAL_TOURNAMENT_STATE);
-          setSyncError(null);
-        }
-      }
-      setIsLoading(false);
-    },
-    []
-  );
+    setSyncError(null);
+    setLoadingByCategory((prev) => ({ ...prev, [category]: false }));
+  }, []);
+
+  const syncAllCategories = useCallback(async () => {
+    await Promise.all([
+      syncCategoryFromSupabase('senior'),
+      syncCategoryFromSupabase('junior'),
+    ]);
+  }, [syncCategoryFromSupabase]);
 
   useEffect(() => {
     let active = true;
 
-    void syncFromSupabase(true);
+    void syncAllCategories();
 
-    const unsubscribe = subscribeToTournamentChanges(
+    const unsubSenior = subscribeToCategoryChanges(
+      'senior',
       (remotePayload) => {
         if (!active) return;
         setSyncError(null);
-        applyRemotePayload(remotePayload);
+        applyRemotePayload('senior', remotePayload);
       },
       () => {
         if (!active) return;
-        void syncFromSupabase(false);
+        void syncCategoryFromSupabase('senior');
+      }
+    );
+
+    const unsubJunior = subscribeToCategoryChanges(
+      'junior',
+      (remotePayload) => {
+        if (!active) return;
+        setSyncError(null);
+        applyRemotePayload('junior', remotePayload);
+      },
+      () => {
+        if (!active) return;
+        void syncCategoryFromSupabase('junior');
       }
     );
 
     const handleVisibilityOrFocus = () => {
       if (document.visibilityState === 'visible') {
-        void syncFromSupabase(false);
+        void syncAllCategories();
       }
     };
 
@@ -120,33 +138,66 @@ export default function App() {
 
     return () => {
       active = false;
-      unsubscribe();
+      unsubSenior();
+      unsubJunior();
       window.removeEventListener('focus', handleVisibilityOrFocus);
       document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
-  }, [applyRemotePayload, syncFromSupabase]);
+  }, [applyRemotePayload, syncAllCategories, syncCategoryFromSupabase]);
 
-  const updateAndSync = useCallback((updater: (prev: TournamentState) => TournamentState) => {
-    const nextState = updater(stateRef.current);
-    stateRef.current = nextState;
-    setState(nextState);
-
-    writeQueueRef.current = writeQueueRef.current.then(async () => {
-      const { error } = await upsertTournamentRow(nextState);
-      if (error) {
-        setSyncError(`Perubahan gagal tersimpan ke Supabase: ${error}`);
-      } else {
-        setSyncError(null);
+  const updateAndSync = useCallback(
+    (category: CategoryId, updater: (prev: TournamentState) => TournamentState) => {
+      if (!canEditCategory(adminRoleRef.current, category)) {
+        return;
       }
-    });
-  }, []);
 
-  const standings = useMemo(
-    () => calculateStandings(state.teams, state.matches),
-    [state.teams, state.matches]
+      const nextCategoryState = updater(statesRef.current[category]);
+      const nextAll = { ...statesRef.current, [category]: nextCategoryState };
+      statesRef.current = nextAll;
+      setStates(nextAll);
+
+      writeQueueRef.current = writeQueueRef.current.then(async () => {
+        const { error } = await upsertTournamentRow(category, nextCategoryState);
+        if (error) {
+          setSyncError(`Perubahan gagal tersimpan ke Supabase: ${error}`);
+        } else {
+          setSyncError(null);
+        }
+      });
+    },
+    []
   );
 
+  const standings = useMemo(
+    () => calculateStandings(currentState.teams, currentState.matches),
+    [currentState.teams, currentState.matches]
+  );
+
+  const handleLoginSuccess = (role: AdminRole) => {
+    adminRoleRef.current = role;
+    setAdminRole(role);
+    if (role === 'senior' || role === 'junior') {
+      setActiveCategory(role);
+    }
+  };
+
+  const handleLogout = () => {
+    adminRoleRef.current = null;
+    setAdminRole(null);
+    setIsMatchModalOpen(false);
+    setIsTeamsModalOpen(false);
+    setModalMatch(null);
+  };
+
+  const handleSelectCategory = (category: CategoryId) => {
+    setActiveCategory(category);
+    setIsMatchModalOpen(false);
+    setIsTeamsModalOpen(false);
+    setModalMatch(null);
+  };
+
   const openAddMatchModal = () => {
+    if (!canEdit) return;
     setModalMatch(null);
     setModalMode('add');
     setIsMatchModalOpen(true);
@@ -157,7 +208,7 @@ export default function App() {
       ...newMatch,
       id: `match-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     };
-    updateAndSync((prev) => ({
+    updateAndSync(activeCategory, (prev) => ({
       ...prev,
       matches: [...prev.matches, created],
     }));
@@ -165,7 +216,7 @@ export default function App() {
   };
 
   const handleSaveScore = (matchId: string, homeScore: number, awayScore: number) => {
-    updateAndSync((prev) => ({
+    updateAndSync(activeCategory, (prev) => ({
       ...prev,
       matches: prev.matches.map((m) =>
         m.id === matchId
@@ -181,7 +232,7 @@ export default function App() {
   };
 
   const handleResetToScheduled = (matchId: string) => {
-    updateAndSync((prev) => ({
+    updateAndSync(activeCategory, (prev) => ({
       ...prev,
       matches: prev.matches.map((m) =>
         m.id === matchId
@@ -197,21 +248,21 @@ export default function App() {
   };
 
   const handleSaveEditMatch = (updated: Match) => {
-    updateAndSync((prev) => ({
+    updateAndSync(activeCategory, (prev) => ({
       ...prev,
       matches: prev.matches.map((m) => (m.id === updated.id ? updated : m)),
     }));
   };
 
   const handleDeleteMatch = (matchId: string) => {
-    updateAndSync((prev) => ({
+    updateAndSync(activeCategory, (prev) => ({
       ...prev,
       matches: prev.matches.filter((m) => m.id !== matchId),
     }));
   };
 
   const handleSaveTeams = (tournamentName: string, updatedTeams: Team[]) => {
-    updateAndSync((prev) => ({
+    updateAndSync(activeCategory, (prev) => ({
       ...prev,
       tournamentName,
       teams: updatedTeams,
@@ -219,7 +270,7 @@ export default function App() {
   };
 
   const handleGenerateRoundRobin = () => {
-    updateAndSync((prev) => ({
+    updateAndSync(activeCategory, (prev) => ({
       ...prev,
       matches: generateSemiKompetisiMatches(prev.teams),
     }));
@@ -227,7 +278,7 @@ export default function App() {
   };
 
   const handleResetSampleData = () => {
-    updateAndSync(() => INITIAL_TOURNAMENT_STATE);
+    updateAndSync(activeCategory, () => INITIAL_STATE_BY_CATEGORY[activeCategory]);
   };
 
   return (
@@ -236,10 +287,48 @@ export default function App() {
         <TopBar
           activeTab={activeTab}
           onSelectTab={setActiveTab}
-          onOpenAddModal={openAddMatchModal}
+          adminRole={adminRole}
+          onOpenLoginModal={() => setIsLoginModalOpen(true)}
+          onLogout={handleLogout}
         />
 
-        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8">
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+          {/* Category Switcher Bar */}
+          <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+            <div className="flex items-center gap-1 p-1 bg-slate-200/75 rounded-lg self-start">
+              <button
+                type="button"
+                onClick={() => handleSelectCategory('senior')}
+                className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeCategory === 'senior'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Futsal Senior
+              </button>
+              <button
+                type="button"
+                onClick={() => handleSelectCategory('junior')}
+                className={`px-4 py-2 text-xs sm:text-sm font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  activeCategory === 'junior'
+                    ? 'bg-white text-slate-900 shadow-xs'
+                    : 'text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                Futsal Junior
+              </button>
+            </div>
+
+            <div className="text-xs text-slate-500">
+              {canEdit
+                ? `Mode Admin aktif untuk kategori ${activeCategory === 'senior' ? 'Futsal Senior' : 'Futsal Junior'}`
+                : adminRole
+                ? `Mode Lihat · Akses edit Anda hanya untuk ${adminRole === 'senior' ? 'Futsal Senior' : 'Futsal Junior'}`
+                : 'Mode Penonton'}
+            </div>
+          </div>
+
           {syncError && (
             <div
               role="alert"
@@ -251,7 +340,7 @@ export default function App() {
               </div>
               <button
                 type="button"
-                onClick={() => void syncFromSupabase(false)}
+                onClick={() => void syncCategoryFromSupabase(activeCategory)}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-red-800 bg-white border border-red-200 rounded-lg hover:bg-red-100 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" aria-hidden="true" />
@@ -279,21 +368,28 @@ export default function App() {
             <>
               {activeTab === 'jadwal' && (
                 <ScheduleView
-                  tournamentName={state.tournamentName}
-                  teams={state.teams}
-                  matches={state.matches}
+                  category={activeCategory}
+                  canEdit={canEdit}
+                  tournamentName={currentState.tournamentName}
+                  teams={currentState.teams}
+                  matches={currentState.matches}
                   onOpenScoreModal={(match) => {
+                    if (!canEdit) return;
                     setModalMatch(match);
                     setModalMode('score');
                     setIsMatchModalOpen(true);
                   }}
                   onOpenEditModal={(match) => {
+                    if (!canEdit) return;
                     setModalMatch(match);
                     setModalMode('edit');
                     setIsMatchModalOpen(true);
                   }}
                   onDeleteMatch={handleDeleteMatch}
-                  onOpenTeamsModal={() => setIsTeamsModalOpen(true)}
+                  onOpenTeamsModal={() => {
+                    if (!canEdit) return;
+                    setIsTeamsModalOpen(true);
+                  }}
                   onOpenAddModal={openAddMatchModal}
                   onGenerateRoundRobin={handleGenerateRoundRobin}
                   onResetSampleData={handleResetSampleData}
@@ -302,9 +398,10 @@ export default function App() {
 
               {activeTab === 'klasemen' && (
                 <StandingsView
-                  tournamentName={state.tournamentName}
+                  canEdit={canEdit}
+                  tournamentName={currentState.tournamentName}
                   standings={standings}
-                  matches={state.matches}
+                  matches={currentState.matches}
                   onNavigateToWinners={() => setActiveTab('juara')}
                   onNavigateToSchedule={() => setActiveTab('jadwal')}
                 />
@@ -312,9 +409,10 @@ export default function App() {
 
               {activeTab === 'juara' && (
                 <ChampionsView
-                  tournamentName={state.tournamentName}
+                  canEdit={canEdit}
+                  tournamentName={currentState.tournamentName}
                   standings={standings}
-                  matches={state.matches}
+                  matches={currentState.matches}
                   onNavigateToStandings={() => setActiveTab('klasemen')}
                   onNavigateToSchedule={() => setActiveTab('jadwal')}
                 />
@@ -352,29 +450,40 @@ export default function App() {
           </div>
         </footer>
 
-        <ScoreModal
-          isOpen={isMatchModalOpen}
-          match={modalMatch}
-          teams={state.teams}
-          allMatches={state.matches}
-          mode={modalMode}
-          onClose={() => {
-            setIsMatchModalOpen(false);
-            setModalMatch(null);
-          }}
-          onSaveScore={handleSaveScore}
-          onResetToScheduled={handleResetToScheduled}
-          onSaveEdit={handleSaveEditMatch}
-          onAddMatch={handleAddMatch}
+        <LoginModal
+          isOpen={isLoginModalOpen}
+          initialRole={activeCategory}
+          onClose={() => setIsLoginModalOpen(false)}
+          onLoginSuccess={handleLoginSuccess}
         />
 
-        <TeamsModal
-          isOpen={isTeamsModalOpen}
-          tournamentName={state.tournamentName}
-          teams={state.teams}
-          onClose={() => setIsTeamsModalOpen(false)}
-          onSave={handleSaveTeams}
-        />
+        {canEdit && (
+          <>
+            <ScoreModal
+              isOpen={isMatchModalOpen}
+              match={modalMatch}
+              teams={currentState.teams}
+              allMatches={currentState.matches}
+              mode={modalMode}
+              onClose={() => {
+                setIsMatchModalOpen(false);
+                setModalMatch(null);
+              }}
+              onSaveScore={handleSaveScore}
+              onResetToScheduled={handleResetToScheduled}
+              onSaveEdit={handleSaveEditMatch}
+              onAddMatch={handleAddMatch}
+            />
+
+            <TeamsModal
+              isOpen={isTeamsModalOpen}
+              tournamentName={currentState.tournamentName}
+              teams={currentState.teams}
+              onClose={() => setIsTeamsModalOpen(false)}
+              onSave={handleSaveTeams}
+            />
+          </>
+        )}
       </div>
     </MotionConfig>
   );

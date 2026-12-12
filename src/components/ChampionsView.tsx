@@ -5,6 +5,7 @@ import type { Match, StandingRow } from '../types/futsal';
 import { TeamCrest } from './TeamCrest';
 
 interface ChampionsViewProps {
+  canEdit: boolean;
   tournamentName: string;
   standings: StandingRow[];
   matches: Match[];
@@ -13,6 +14,7 @@ interface ChampionsViewProps {
 }
 
 export function ChampionsView({
+  canEdit,
   tournamentName,
   standings,
   matches,
@@ -95,7 +97,7 @@ export function ChampionsView({
             >
               Lihat Klasemen Lengkap
             </button>
-            {!allFinished && (
+            {canEdit && !allFinished && (
               <button
                 type="button"
                 onClick={onNavigateToSchedule}

@@ -1,4 +1,4 @@
-import type { Match, StandingRow, Team, TournamentState } from '../types/futsal';
+import type { CategoryId, Match, StandingRow, Team, TournamentState } from '../types/futsal';
 
 export const TEAM_COLOR_OPTIONS = [
   { label: 'Zamrud', value: '#059669' },
@@ -9,18 +9,25 @@ export const TEAM_COLOR_OPTIONS = [
   { label: 'Slate', value: '#334155' },
 ];
 
-export const DEFAULT_TEAMS: Team[] = [
-  { id: 'team-1', name: 'Garuda Muda FC', shortCode: 'GRD', color: '#059669' },
-  { id: 'team-2', name: 'Rajawali Futsal', shortCode: 'RJW', color: '#2563EB' },
-  { id: 'team-3', name: 'Elang Timur', shortCode: 'ELG', color: '#D97706' },
-  { id: 'team-4', name: 'Bintang Selatan', shortCode: 'BTN', color: '#DC2626' },
+export const DEFAULT_SENIOR_TEAMS: Team[] = [
+  { id: 'senior-team-1', name: 'Garuda Muda FC', shortCode: 'GRD', color: '#059669' },
+  { id: 'senior-team-2', name: 'Rajawali Futsal', shortCode: 'RJW', color: '#2563EB' },
+  { id: 'senior-team-3', name: 'Elang Timur', shortCode: 'ELG', color: '#D97706' },
+  { id: 'senior-team-4', name: 'Bintang Selatan', shortCode: 'BTN', color: '#DC2626' },
 ];
 
-export const DEFAULT_MATCHES: Match[] = [
+export const DEFAULT_JUNIOR_TEAMS: Team[] = [
+  { id: 'junior-team-1', name: 'Tunas Harapan', shortCode: 'TNS', color: '#059669' },
+  { id: 'junior-team-2', name: 'Singa Junior', shortCode: 'SNG', color: '#2563EB' },
+  { id: 'junior-team-3', name: 'Kancil Cepat', shortCode: 'KNC', color: '#D97706' },
+  { id: 'junior-team-4', name: 'Putra Utama', shortCode: 'PTR', color: '#4F46E5' },
+];
+
+export const DEFAULT_SENIOR_MATCHES: Match[] = [
   {
-    id: 'match-1',
-    homeTeamId: 'team-1',
-    awayTeamId: 'team-2',
+    id: 'senior-match-1',
+    homeTeamId: 'senior-team-1',
+    awayTeamId: 'senior-team-2',
     date: '2026-12-12',
     time: '19:00',
     referee: 'Rachmat',
@@ -29,9 +36,9 @@ export const DEFAULT_MATCHES: Match[] = [
     awayScore: 2,
   },
   {
-    id: 'match-2',
-    homeTeamId: 'team-3',
-    awayTeamId: 'team-4',
+    id: 'senior-match-2',
+    homeTeamId: 'senior-team-3',
+    awayTeamId: 'senior-team-4',
     date: '2026-12-12',
     time: '20:15',
     referee: 'Muhajir',
@@ -40,9 +47,9 @@ export const DEFAULT_MATCHES: Match[] = [
     awayScore: 3,
   },
   {
-    id: 'match-3',
-    homeTeamId: 'team-1',
-    awayTeamId: 'team-3',
+    id: 'senior-match-3',
+    homeTeamId: 'senior-team-1',
+    awayTeamId: 'senior-team-3',
     date: '2026-12-13',
     time: '19:00',
     referee: 'Ridwan',
@@ -51,9 +58,9 @@ export const DEFAULT_MATCHES: Match[] = [
     awayScore: 1,
   },
   {
-    id: 'match-4',
-    homeTeamId: 'team-2',
-    awayTeamId: 'team-4',
+    id: 'senior-match-4',
+    homeTeamId: 'senior-team-2',
+    awayTeamId: 'senior-team-4',
     date: '2026-12-13',
     time: '20:15',
     referee: 'Rachmat',
@@ -62,9 +69,9 @@ export const DEFAULT_MATCHES: Match[] = [
     awayScore: 2,
   },
   {
-    id: 'match-5',
-    homeTeamId: 'team-4',
-    awayTeamId: 'team-1',
+    id: 'senior-match-5',
+    homeTeamId: 'senior-team-4',
+    awayTeamId: 'senior-team-1',
     date: '2026-12-14',
     time: '19:00',
     referee: 'Muhajir',
@@ -73,9 +80,9 @@ export const DEFAULT_MATCHES: Match[] = [
     awayScore: null,
   },
   {
-    id: 'match-6',
-    homeTeamId: 'team-2',
-    awayTeamId: 'team-3',
+    id: 'senior-match-6',
+    homeTeamId: 'senior-team-2',
+    awayTeamId: 'senior-team-3',
     date: '2026-12-14',
     time: '20:15',
     referee: 'Ridwan',
@@ -85,15 +92,94 @@ export const DEFAULT_MATCHES: Match[] = [
   },
 ];
 
-export const INITIAL_TOURNAMENT_STATE: TournamentState = {
-  tournamentName: 'AL-IRSYAD FUN COMPETITION - FUTSAL',
-  teams: DEFAULT_TEAMS,
-  matches: DEFAULT_MATCHES,
+export const DEFAULT_JUNIOR_MATCHES: Match[] = [
+  {
+    id: 'junior-match-1',
+    homeTeamId: 'junior-team-1',
+    awayTeamId: 'junior-team-2',
+    date: '2026-12-12',
+    time: '15:00',
+    referee: 'Rachmat',
+    status: 'finished',
+    homeScore: 2,
+    awayScore: 1,
+  },
+  {
+    id: 'junior-match-2',
+    homeTeamId: 'junior-team-3',
+    awayTeamId: 'junior-team-4',
+    date: '2026-12-12',
+    time: '16:15',
+    referee: 'Muhajir',
+    status: 'finished',
+    homeScore: 1,
+    awayScore: 3,
+  },
+  {
+    id: 'junior-match-3',
+    homeTeamId: 'junior-team-1',
+    awayTeamId: 'junior-team-3',
+    date: '2026-12-13',
+    time: '15:00',
+    referee: 'Ridwan',
+    status: 'scheduled',
+    homeScore: null,
+    awayScore: null,
+  },
+  {
+    id: 'junior-match-4',
+    homeTeamId: 'junior-team-2',
+    awayTeamId: 'junior-team-4',
+    date: '2026-12-13',
+    time: '16:15',
+    referee: 'Rachmat',
+    status: 'scheduled',
+    homeScore: null,
+    awayScore: null,
+  },
+  {
+    id: 'junior-match-5',
+    homeTeamId: 'junior-team-4',
+    awayTeamId: 'junior-team-1',
+    date: '2026-12-14',
+    time: '15:00',
+    referee: 'Muhajir',
+    status: 'scheduled',
+    homeScore: null,
+    awayScore: null,
+  },
+  {
+    id: 'junior-match-6',
+    homeTeamId: 'junior-team-2',
+    awayTeamId: 'junior-team-3',
+    date: '2026-12-14',
+    time: '16:15',
+    referee: 'Ridwan',
+    status: 'scheduled',
+    homeScore: null,
+    awayScore: null,
+  },
+];
+
+export const INITIAL_STATE_BY_CATEGORY: Record<CategoryId, TournamentState> = {
+  senior: {
+    tournamentName: 'AL-IRSYAD FUN COMPETITION - FUTSAL SENIOR',
+    teams: DEFAULT_SENIOR_TEAMS,
+    matches: DEFAULT_SENIOR_MATCHES,
+  },
+  junior: {
+    tournamentName: 'AL-IRSYAD FUN COMPETITION - FUTSAL JUNIOR',
+    teams: DEFAULT_JUNIOR_TEAMS,
+    matches: DEFAULT_JUNIOR_MATCHES,
+  },
 };
 
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
-export function normalizeTournamentState(raw: unknown): TournamentState | null {
+export function normalizeTournamentState(
+  raw: unknown,
+  category: CategoryId
+): TournamentState | null {
   if (!raw || typeof raw !== 'object') return null;
 
   let parsedRaw: unknown = raw;
@@ -181,10 +267,11 @@ export function normalizeTournamentState(raw: unknown): TournamentState | null {
     });
   }
 
+  const defaultName = INITIAL_STATE_BY_CATEGORY[category].tournamentName;
   const storedName = typeof parsed.tournamentName === 'string' ? parsed.tournamentName.trim() : '';
   const tournamentName =
     !storedName || storedName === 'Piala Semi Kompetisi Futsal 4 Tim'
-      ? INITIAL_TOURNAMENT_STATE.tournamentName
+      ? defaultName
       : storedName.slice(0, 80);
 
   return {

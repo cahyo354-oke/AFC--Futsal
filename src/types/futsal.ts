@@ -1,5 +1,9 @@
 export type PageTab = 'jadwal' | 'klasemen' | 'juara';
 
+export type CategoryId = 'senior' | 'junior';
+
+export type AdminRole = 'senior' | 'junior' | 'super';
+
 export interface Team {
   id: string;
   name: string;

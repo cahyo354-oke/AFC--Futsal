@@ -3,6 +3,7 @@ import type { Match, StandingRow } from '../types/futsal';
 import { TeamCrest } from './TeamCrest';
 
 interface StandingsViewProps {
+  canEdit: boolean;
   tournamentName: string;
   standings: StandingRow[];
   matches: Match[];
@@ -11,6 +12,7 @@ interface StandingsViewProps {
 }
 
 export function StandingsView({
+  canEdit,
   tournamentName,
   standings,
   matches,
@@ -175,7 +177,9 @@ export function StandingsView({
             onClick={onNavigateToSchedule}
             className="inline-flex items-center gap-1 font-semibold text-emerald-700 hover:text-emerald-800 cursor-pointer"
           >
-            <span>Perbarui skor di halaman Jadwal</span>
+            <span>
+              {canEdit ? 'Perbarui skor di halaman Jadwal' : 'Lihat jadwal pertandingan'}
+            </span>
             <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
           </button>
         </div>
