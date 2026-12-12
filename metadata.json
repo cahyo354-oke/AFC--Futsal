@@ -1,0 +1,6 @@
+{
+  "name": "FutsalLiga 4",
+  "description": "Aplikasi web manajemen jadwal pertandingan futsal 4 tim sistem semi kompetisi lengkap dengan wasit, klasemen otomatis, dan halaman juara 1-3.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
