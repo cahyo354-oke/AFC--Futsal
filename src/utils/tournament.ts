@@ -1,7 +1,5 @@
 import type { Match, StandingRow, Team, TournamentState } from '../types/futsal';
 
-const STORAGE_KEY = 'futsalliga4_tournament_v1';
-
 export const TEAM_COLOR_OPTIONS = [
   { label: 'Zamrud', value: '#059669' },
   { label: 'Biru', value: '#2563EB' },
@@ -93,47 +91,107 @@ export const INITIAL_TOURNAMENT_STATE: TournamentState = {
   matches: DEFAULT_MATCHES,
 };
 
-export function loadTournamentState(): TournamentState {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_TOURNAMENT_STATE;
-    const parsed = JSON.parse(raw) as Partial<TournamentState>;
-    if (!Array.isArray(parsed.teams) || parsed.teams.length !== 4 || !Array.isArray(parsed.matches)) {
-      return INITIAL_TOURNAMENT_STATE;
-    }
-    const storedName = parsed.tournamentName;
-    const tournamentName =
-      !storedName || storedName === 'Piala Semi Kompetisi Futsal 4 Tim'
-        ? INITIAL_TOURNAMENT_STATE.tournamentName
-        : storedName;
-    const legacyRefMap: Record<string, string> = {
-      'Hendra Wijaya': 'Rachmat',
-      'Agus Pratama': 'Muhajir',
-      'Budi Santoso': 'Ridwan',
-      'Dimas Saputra': 'Muhajir',
-      'Rachmat Cahyono': 'Rachmat',
-      'M. Muhajir': 'Muhajir',
-    };
-    const migratedMatches = parsed.matches.map((m) => ({
-      ...m,
-      referee: legacyRefMap[m.referee] ?? m.referee,
-    }));
-    return {
-      tournamentName,
-      teams: parsed.teams,
-      matches: migratedMatches,
-    };
-  } catch {
-    return INITIAL_TOURNAMENT_STATE;
-  }
-}
+const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
-export function saveTournamentState(state: TournamentState): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-  } catch {
-    // Ignore storage quota errors cleanly
+export function normalizeTournamentState(raw: unknown): TournamentState | null {
+  if (!raw || typeof raw !== 'object') return null;
+
+  let parsedRaw: unknown = raw;
+  if (typeof raw === 'string') {
+    try {
+      parsedRaw = JSON.parse(raw);
+    } catch {
+      return null;
+    }
   }
+
+  if (!parsedRaw || typeof parsedRaw !== 'object') return null;
+  const parsed = parsedRaw as Partial<TournamentState>;
+
+  if (!Array.isArray(parsed.teams) || parsed.teams.length !== 4 || !Array.isArray(parsed.matches)) {
+    return null;
+  }
+
+  const validTeams: Team[] = [];
+  for (const item of parsed.teams) {
+    if (!item || typeof item !== 'object') return null;
+    const t = item as Partial<Team>;
+    if (typeof t.id !== 'string' || typeof t.name !== 'string' || !t.id.trim() || !t.name.trim()) {
+      return null;
+    }
+    const cleanName = t.name.trim().slice(0, 40);
+    const cleanCode =
+      typeof t.shortCode === 'string' && t.shortCode.trim()
+        ? t.shortCode.trim().slice(0, 3).toUpperCase()
+        : formatShortCode(cleanName);
+    const cleanColor =
+      typeof t.color === 'string' && HEX_COLOR_RE.test(t.color) ? t.color : '#059669';
+    validTeams.push({
+      id: t.id,
+      name: cleanName,
+      shortCode: cleanCode,
+      color: cleanColor,
+    });
+  }
+
+  const legacyRefMap: Record<string, string> = {
+    'Hendra Wijaya': 'Rachmat',
+    'Agus Pratama': 'Muhajir',
+    'Budi Santoso': 'Ridwan',
+    'Dimas Saputra': 'Muhajir',
+    'Rachmat Cahyono': 'Rachmat',
+    'M. Muhajir': 'Muhajir',
+  };
+
+  const validMatches: Match[] = [];
+  for (const item of parsed.matches) {
+    if (!item || typeof item !== 'object') continue;
+    const m = item as Partial<Match>;
+    if (
+      typeof m.id !== 'string' ||
+      typeof m.homeTeamId !== 'string' ||
+      typeof m.awayTeamId !== 'string' ||
+      typeof m.date !== 'string' ||
+      typeof m.time !== 'string' ||
+      typeof m.referee !== 'string'
+    ) {
+      continue;
+    }
+    const status = m.status === 'finished' ? 'finished' : 'scheduled';
+    const homeScore =
+      status === 'finished' && typeof m.homeScore === 'number' && Number.isFinite(m.homeScore)
+        ? Math.max(0, Math.floor(m.homeScore))
+        : null;
+    const awayScore =
+      status === 'finished' && typeof m.awayScore === 'number' && Number.isFinite(m.awayScore)
+        ? Math.max(0, Math.floor(m.awayScore))
+        : null;
+
+    const cleanReferee = m.referee.trim().slice(0, 50);
+    validMatches.push({
+      id: m.id,
+      homeTeamId: m.homeTeamId,
+      awayTeamId: m.awayTeamId,
+      date: m.date,
+      time: m.time,
+      referee: legacyRefMap[cleanReferee] ?? cleanReferee,
+      status: homeScore !== null && awayScore !== null ? 'finished' : 'scheduled',
+      homeScore,
+      awayScore,
+    });
+  }
+
+  const storedName = typeof parsed.tournamentName === 'string' ? parsed.tournamentName.trim() : '';
+  const tournamentName =
+    !storedName || storedName === 'Piala Semi Kompetisi Futsal 4 Tim'
+      ? INITIAL_TOURNAMENT_STATE.tournamentName
+      : storedName.slice(0, 80);
+
+  return {
+    tournamentName,
+    teams: validTeams,
+    matches: validMatches,
+  };
 }
 
 export function generateSemiKompetisiMatches(teams: Team[], startDateStr = '2026-12-12'): Match[] {
